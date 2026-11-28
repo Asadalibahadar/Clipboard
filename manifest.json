@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "ClipFlow — Clipboard Manager",
+  "version": "1.0.0",
+  "description": "Automatically saves every text you copy from any website with instant search, pinning, and one-click copy.",
+  "permissions": [
+    "storage"
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    },
+    "default_title": "ClipFlow — Open Clipboard History"
+  },
+  "background": {
+    "service_worker": "background/service-worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content/clipboard-listener.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}
