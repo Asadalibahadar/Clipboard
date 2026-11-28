@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "ClipFlow — Clipboard Manager",
+  "name": "Clipboard Buddy",
   "version": "1.0.0",
-  "description": "Automatically saves every text you copy from any website with instant search, pinning, and one-click copy.",
+  "author": "Asad Ali Bahadar",
+  "description": "Automatically saves every text you copy from any website with instant search, pinning, and Quick Snippets auto-fill.",
   "permissions": [
     "storage"
   ],
@@ -18,7 +19,7 @@
       "48": "icons/icon-48.png",
       "128": "icons/icon-128.png"
     },
-    "default_title": "ClipFlow — Open Clipboard History"
+    "default_title": "Clipboard Buddy"
   },
   "background": {
     "service_worker": "background/service-worker.js"

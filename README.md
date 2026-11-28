@@ -1,18 +1,20 @@
-# ClipFlow — Clipboard Manager
+# Clipboard Buddy
 
 A minimal, high-contrast Chrome clipboard manager extension inspired by iOS 27 design, with automatic copy history, instant search, pinning, and zero-delay Quick Snippets auto-fill.
 
+**Created by Asad Ali Bahadar**
+
 ## One-Click Download
 
-**[Download ClipFlow Extension (.zip)](clipflow-extension.zip?raw=true)**
+**[Download Clipboard Buddy (.zip)](clipboard-buddy.zip?raw=true)**
 
 ## How to Install in Chrome
 
-1. Click **Download ClipFlow Extension (.zip)** above and unzip the downloaded file.
+1. Click **Download Clipboard Buddy (.zip)** above and unzip the downloaded file.
 2. Open `chrome://extensions` in Chrome.
 3. Turn on **Developer mode** (top-right toggle).
 4. Click **Load unpacked** and select the unzipped folder (the folder containing `manifest.json`).
-5. Pin **ClipFlow** to your Chrome toolbar for instant one-click access.
+5. Pin **Clipboard Buddy** to your Chrome toolbar for instant one-click access.
 
 ## Features
 
