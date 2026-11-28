@@ -681,6 +681,18 @@ body {
   letter-spacing: 0.01em;
 }
 
+.dev-credit-link {
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.16s ease;
+}
+
+.dev-credit-link:hover {
+  color: var(--accent-blue);
+  text-decoration: underline;
+}
+
 /* Empty State */
 .empty-state {
   height: 100%;

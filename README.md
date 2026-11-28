@@ -2,7 +2,7 @@
 
 A minimal, high-contrast Chrome clipboard manager extension inspired by iOS 27 design, with automatic copy history, instant search, pinning, and zero-delay Quick Snippets auto-fill.
 
-**Created by Asad Ali Bahadar**
+**Created by [Asad Ali Bahadar](https://instagram.com/asadalibahadar)**
 
 ## One-Click Download
 
