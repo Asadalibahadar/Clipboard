@@ -1,8 +1,14 @@
 # Clipboard Buddy
 
-A minimal, high-contrast Chrome clipboard manager extension inspired by iOS 27 design, with automatic copy history, instant search, pinning, and zero-delay Quick Snippets auto-fill.
-
 **Created by [Asad Ali Bahadar](https://instagram.com/asadalibahadar)**
+
+## About
+
+**Clipboard Buddy** is a lightweight, privacy-first Chrome extension (Manifest V3) designed to make copying, finding, and reusing text effortless. Inspired by the clean, high-contrast iOS 27 light-mode aesthetic, it automatically captures every text you copy across the web, keeps your history organized locally in your browser, and lets you create instant text-expansion shortcuts (**Quick Snippets**) that auto-fill with zero delay.
+
+- **100% Local & Private**: All clipboard history and snippets are stored locally via `chrome.storage.local`—nothing is ever sent to external servers.
+- **Fast & Minimal**: Built with vanilla HTML, CSS, and JavaScript for instant popup load times and smooth animations.
+- **Developer**: [Asad Ali Bahadar](https://instagram.com/asadalibahadar)
 
 ## One-Click Download
 
