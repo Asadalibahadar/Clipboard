@@ -2,10 +2,13 @@
   'use strict';
 
   const SNIPPETS_KEY = 'quickSnippets';
+  const SAFE_SELECT_KEY = 'safeSelectEnabled';
+  const SAFE_SELECT_STYLE_ID = 'cb-safe-select-style';
   const TEXT_INPUT_TYPES = new Set(['', 'text', 'search', 'url', 'email', 'tel']);
   const BOUNDARY_RE = /[\s.,;:!?()[\]{}"'\/\\-]/;
 
   let cachedSnippets = [];
+  let safeSelectEnabled = false;
   let isExpanding = false;
 
   function sortSnippets(list) {
@@ -19,11 +22,47 @@
       .sort((a, b) => b.normalizedKey.length - a.normalizedKey.length);
   }
 
-  async function loadSnippets() {
+  function applySafeSelectStyle(enabled) {
+    const existing = document.getElementById(SAFE_SELECT_STYLE_ID);
+    if (enabled) {
+      if (existing) return;
+      const style = document.createElement('style');
+      style.id = SAFE_SELECT_STYLE_ID;
+      style.textContent = [
+        'a, a *, [onclick], [role="link"], [role="button"] {',
+        '  -webkit-user-select: text !important;',
+        '  user-select: text !important;',
+        '  cursor: text !important;',
+        '}'
+      ].join('\n');
+      (document.head || document.documentElement)?.appendChild(style);
+    } else if (existing) {
+      existing.remove();
+    }
+  }
+
+  function handleSafeSelectClick(event) {
+    if (!safeSelectEnabled) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+  }
+
+  function handleSafeSelectDragStart(event) {
+    if (!safeSelectEnabled) return;
+    const link = event.target?.closest?.('a');
+    if (link) {
+      event.preventDefault();
+    }
+  }
+
+  async function loadInitialState() {
     if (!chrome.runtime?.id) return;
     try {
-      const data = await chrome.storage.local.get(SNIPPETS_KEY);
+      const data = await chrome.storage.local.get([SNIPPETS_KEY, SAFE_SELECT_KEY]);
       cachedSnippets = sortSnippets(data[SNIPPETS_KEY]);
+      safeSelectEnabled = Boolean(data[SAFE_SELECT_KEY]);
+      applySafeSelectStyle(safeSelectEnabled);
     } catch {
       // Ignore transient storage errors
     }
@@ -194,8 +233,13 @@
 
   if (chrome.storage?.onChanged) {
     chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (areaName === 'local' && changes[SNIPPETS_KEY]) {
+      if (areaName !== 'local') return;
+      if (changes[SNIPPETS_KEY]) {
         cachedSnippets = sortSnippets(changes[SNIPPETS_KEY].newValue);
+      }
+      if (changes[SAFE_SELECT_KEY]) {
+        safeSelectEnabled = Boolean(changes[SAFE_SELECT_KEY].newValue);
+        applySafeSelectStyle(safeSelectEnabled);
       }
     });
   }
@@ -203,6 +247,9 @@
   document.addEventListener('copy', handleCopyOrCut, true);
   document.addEventListener('cut', handleCopyOrCut, true);
   document.addEventListener('input', handleInput, true);
+  document.addEventListener('click', handleSafeSelectClick, true);
+  document.addEventListener('auxclick', handleSafeSelectClick, true);
+  document.addEventListener('dragstart', handleSafeSelectDragStart, true);
 
-  loadSnippets();
+  loadInitialState();
 })();

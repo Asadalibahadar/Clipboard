@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'clipboardHistory';
+const SAFE_SELECT_KEY = 'safeSelectEnabled';
 const MAX_UNPINNED_ITEMS = 250;
 
 // Serialize storage read-modify-write operations within the current SW turn
@@ -77,14 +78,41 @@ async function saveClip({ text, sourceTitle = '', sourceUrl = '' }) {
   });
 }
 
+async function syncSafeSelectBadge(enabled) {
+  try {
+    await chrome.action.setBadgeText({ text: enabled ? 'SAFE' : '' });
+    if (enabled) {
+      await chrome.action.setBadgeBackgroundColor({ color: '#007AFF' });
+    }
+  } catch (err) {
+    console.error('Clipboard Buddy badge error:', err);
+  }
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   try {
-    const data = await chrome.storage.local.get(STORAGE_KEY);
+    const data = await chrome.storage.local.get([STORAGE_KEY, SAFE_SELECT_KEY]);
     if (!Array.isArray(data[STORAGE_KEY])) {
       await chrome.storage.local.set({ [STORAGE_KEY]: [] });
     }
+    await syncSafeSelectBadge(Boolean(data[SAFE_SELECT_KEY]));
   } catch (err) {
-    console.error('ClipFlow onInstalled error:', err);
+    console.error('Clipboard Buddy onInstalled error:', err);
+  }
+});
+
+chrome.runtime.onStartup.addListener(async () => {
+  try {
+    const data = await chrome.storage.local.get(SAFE_SELECT_KEY);
+    await syncSafeSelectBadge(Boolean(data[SAFE_SELECT_KEY]));
+  } catch (err) {
+    console.error('Clipboard Buddy onStartup error:', err);
+  }
+});
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName === 'local' && changes[SAFE_SELECT_KEY]) {
+    syncSafeSelectBadge(Boolean(changes[SAFE_SELECT_KEY].newValue));
   }
 });
 

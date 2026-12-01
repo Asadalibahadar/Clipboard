@@ -3,10 +3,12 @@
 
   const STORAGE_KEY = 'clipboardHistory';
   const SNIPPETS_KEY = 'quickSnippets';
+  const SAFE_SELECT_KEY = 'safeSelectEnabled';
 
   const state = {
     history: [],
     snippets: [],
+    safeSelectEnabled: false,
     filter: 'all', // 'all' | 'pinned' | 'snippets'
     query: '',
     expandedIds: new Set(),
@@ -27,6 +29,7 @@
     tabSnippets: document.getElementById('tab-snippets'),
     pinnedCount: document.getElementById('pinned-count'),
     snippetsCount: document.getElementById('snippets-count'),
+    safeSelectToggle: document.getElementById('safe-select-toggle'),
     snippetForm: document.getElementById('snippet-form'),
     snippetKeyInput: document.getElementById('snippet-key-input'),
     snippetTextInput: document.getElementById('snippet-text-input'),
@@ -523,6 +526,7 @@
 
     els.clipCount.textContent = String(total);
     els.clearBtn.disabled = state.filter === 'snippets' ? snippetsTotal === 0 : total === 0;
+    els.safeSelectToggle.checked = state.safeSelectEnabled;
 
     els.pinnedCount.textContent = String(pinnedTotal);
     els.pinnedCount.hidden = pinnedTotal === 0;
@@ -694,15 +698,16 @@
 
   async function loadHistory() {
     try {
-      const data = await chrome.storage.local.get([STORAGE_KEY, SNIPPETS_KEY]);
+      const data = await chrome.storage.local.get([STORAGE_KEY, SNIPPETS_KEY, SAFE_SELECT_KEY]);
       const list = Array.isArray(data[STORAGE_KEY]) ? data[STORAGE_KEY] : [];
       state.history = list.sort(
         (a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt)
       );
       state.snippets = Array.isArray(data[SNIPPETS_KEY]) ? data[SNIPPETS_KEY] : [];
+      state.safeSelectEnabled = Boolean(data[SAFE_SELECT_KEY]);
       render();
     } catch (err) {
-      console.error('ClipFlow failed to load history:', err);
+      console.error('Clipboard Buddy failed to load history:', err);
     }
   }
 
@@ -741,6 +746,18 @@
     els.snippetForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       await handleSaveSnippet(els.snippetKeyInput.value, els.snippetTextInput.value);
+    });
+
+    els.safeSelectToggle.addEventListener('change', async (e) => {
+      const enabled = Boolean(e.target.checked);
+      state.safeSelectEnabled = enabled;
+      try {
+        await chrome.storage.local.set({ [SAFE_SELECT_KEY]: enabled });
+        showToast(enabled ? 'Safe Select ON — link clicks blocked' : 'Safe Select OFF');
+      } catch (err) {
+        console.error('Clipboard Buddy failed to save Safe Select:', err);
+        showToast('Failed to update Safe Select');
+      }
     });
 
     els.clearBtn.addEventListener('click', openClearDialog);
@@ -830,6 +847,9 @@
         state.snippets = Array.isArray(changes[SNIPPETS_KEY].newValue)
           ? changes[SNIPPETS_KEY].newValue
           : [];
+      }
+      if (changes[SAFE_SELECT_KEY]) {
+        state.safeSelectEnabled = Boolean(changes[SAFE_SELECT_KEY].newValue);
       }
       render();
     });
