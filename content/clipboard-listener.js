@@ -242,12 +242,30 @@
     return '';
   }
 
-  function showPageToast(message, isMulti = false) {
-    if (window.top !== window) {
-      // Only show toast in top frame to avoid duplicate toasts from iframes
-      return;
+  function getSelectionAnchorRect() {
+    try {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+        const rect = sel.getRangeAt(0).getBoundingClientRect();
+        if (rect && (rect.width > 0 || rect.height > 0)) {
+          return rect;
+        }
+      }
+    } catch {
+      // Ignore selection rect errors
     }
 
+    const activeEl = getDeepActiveElement(document);
+    if (activeEl && typeof activeEl.getBoundingClientRect === 'function') {
+      const rect = activeEl.getBoundingClientRect();
+      if (rect && (rect.width > 0 || rect.height > 0)) {
+        return rect;
+      }
+    }
+    return null;
+  }
+
+  function showPageToast(message, isMulti = false) {
     let host = document.getElementById(TOAST_HOST_ID);
     let pill;
 
@@ -270,19 +288,19 @@
         '  display: inline-flex;',
         '  align-items: center;',
         '  gap: 7px;',
-        '  padding: 8px 14px;',
+        '  padding: 6px 12px;',
         '  border-radius: 999px;',
         '  background: rgba(15, 23, 42, 0.92);',
         '  backdrop-filter: blur(12px);',
         '  -webkit-backdrop-filter: blur(12px);',
         '  color: #ffffff;',
         '  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;',
-        '  font-size: 12.5px;',
+        '  font-size: 12px;',
         '  font-weight: 600;',
         '  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);',
         '  opacity: 0;',
-        '  transform: translateY(10px) scale(0.96);',
-        '  transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);',
+        '  transform: translateY(6px) scale(0.96);',
+        '  transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);',
         '  white-space: nowrap;',
         '}',
         '.cb-toast.is-visible {',
@@ -290,8 +308,8 @@
         '  transform: translateY(0) scale(1);',
         '}',
         '.cb-dot {',
-        '  width: 8px;',
-        '  height: 8px;',
+        '  width: 7px;',
+        '  height: 7px;',
         '  border-radius: 50%;',
         '  background: #34c759;',
         '  flex-shrink: 0;',
@@ -319,7 +337,27 @@
     if (label) label.textContent = message;
     pill.classList.toggle('is-multi', isMulti);
 
-    // Trigger reflow to restart animation smoothly
+    const rect = getSelectionAnchorRect();
+    if (rect) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const centerX = Math.max(96, Math.min(vw - 96, rect.left + rect.width / 2));
+      const placeBelow = rect.top < 48;
+      const posY = placeBelow
+        ? Math.min(vh - 44, rect.bottom + 8)
+        : Math.max(10, rect.top - 38);
+
+      host.style.left = `${Math.round(centerX)}px`;
+      host.style.top = `${Math.round(posY)}px`;
+      host.style.bottom = 'auto';
+      host.style.transform = 'translateX(-50%)';
+    } else {
+      host.style.left = '50%';
+      host.style.top = 'auto';
+      host.style.bottom = '24px';
+      host.style.transform = 'translateX(-50%)';
+    }
+
     pill.classList.remove('is-visible');
     void pill.offsetWidth;
     pill.classList.add('is-visible');
@@ -327,7 +365,7 @@
     clearTimeout(toastHideTimer);
     toastHideTimer = setTimeout(() => {
       pill.classList.remove('is-visible');
-    }, 1600);
+    }, 1500);
   }
 
   async function handleCopyOrCut(event) {

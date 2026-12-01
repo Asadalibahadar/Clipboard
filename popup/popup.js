@@ -13,13 +13,14 @@
     snippets: [],
     safeSelectEnabled: false,
     multiCopyEnabled: false,
-    multiCopyBuffer: [],
+    activeMultiClipId: null,
     filter: 'all', // 'all' | 'pinned' | 'snippets'
     query: '',
     expandedIds: new Set(),
     copiedId: null,
     copiedTimer: null,
-    toastTimer: null
+    toastTimer: null,
+    notepadSaveTimer: null
   };
 
   const els = {
@@ -36,10 +37,6 @@
     snippetsCount: document.getElementById('snippets-count'),
     safeSelectToggle: document.getElementById('safe-select-toggle'),
     multiCopyToggle: document.getElementById('multi-copy-toggle'),
-    multiStackBar: document.getElementById('multi-stack-bar'),
-    multiStackLabel: document.getElementById('multi-stack-label'),
-    multiCopyAllBtn: document.getElementById('multi-copy-all-btn'),
-    multiResetBtn: document.getElementById('multi-reset-btn'),
     snippetForm: document.getElementById('snippet-form'),
     snippetKeyInput: document.getElementById('snippet-key-input'),
     snippetTextInput: document.getElementById('snippet-text-input'),
@@ -361,14 +358,36 @@
     if (isExpanded) card.classList.add('is-expanded');
 
     card.addEventListener('click', (e) => {
-      if (e.target.closest('button')) return;
+      if (e.target.closest('button') || e.target.closest('textarea')) return;
+      if (clip.isMulti) {
+        if (state.expandedIds.has(clip.id)) {
+          state.expandedIds.delete(clip.id);
+        } else {
+          state.expandedIds.add(clip.id);
+        }
+        render();
+        if (state.expandedIds.has(clip.id)) {
+          const area = els.clipList.querySelector(`.clip-card[data-id="${clip.id}"] .multi-notepad`);
+          area?.focus();
+        }
+        return;
+      }
       handleCopyClip(clip);
     });
 
     card.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
-        if (e.target.closest('button')) return;
+        if (e.target.closest('button') || e.target.closest('textarea')) return;
         e.preventDefault();
+        if (clip.isMulti) {
+          if (state.expandedIds.has(clip.id)) {
+            state.expandedIds.delete(clip.id);
+          } else {
+            state.expandedIds.add(clip.id);
+          }
+          render();
+          return;
+        }
         handleCopyClip(clip);
       }
     });
@@ -376,26 +395,91 @@
     const body = document.createElement('div');
     body.className = 'clip-body';
 
-    const textEl = document.createElement('p');
-    textEl.className = 'clip-text';
-    textEl.appendChild(createHighlightedTextFragment(clip.text, query));
-    body.appendChild(textEl);
+    if (clip.isMulti && isExpanded) {
+      const notepad = document.createElement('textarea');
+      notepad.className = 'multi-notepad';
+      notepad.value = clip.text;
+      notepad.placeholder = 'Type or edit lines...';
+      notepad.setAttribute('aria-label', 'Edit multi-copy lines');
+      const lineCount = Math.min(10, Math.max(3, clip.text.split('\n').length + 1));
+      notepad.rows = lineCount;
 
-    if (isLong) {
-      const expandBtn = document.createElement('button');
-      expandBtn.type = 'button';
-      expandBtn.className = 'expand-btn';
-      expandBtn.textContent = isExpanded ? 'Show less' : 'Show more';
-      expandBtn.addEventListener('click', (e) => {
+      notepad.addEventListener('click', (e) => e.stopPropagation());
+      notepad.addEventListener('keydown', (e) => {
         e.stopPropagation();
-        if (state.expandedIds.has(clip.id)) {
+        if (e.key === 'Escape') {
           state.expandedIds.delete(clip.id);
-        } else {
-          state.expandedIds.add(clip.id);
+          render();
         }
+      });
+
+      notepad.addEventListener('input', (e) => {
+        const nextText = e.target.value;
+        const lines = nextText.split('\n');
+        const nextCount = lines.filter((l) => l.length > 0).length;
+
+        state.history = state.history.map((item) =>
+          item.id === clip.id
+            ? { ...item, text: nextText, multiCount: nextCount, updatedAt: Date.now() }
+            : item
+        );
+        clip.text = nextText;
+        clip.multiCount = nextCount;
+
+        const chip = card.querySelector('.multi-chip');
+        if (chip) chip.textContent = `Multi · ${nextCount}`;
+
+        clearTimeout(state.notepadSaveTimer);
+        state.notepadSaveTimer = setTimeout(async () => {
+          const payload = { [STORAGE_KEY]: state.history };
+          if (state.activeMultiClipId === clip.id) {
+            payload[MULTI_BUFFER_KEY] = lines.filter((l) => l.trim().length > 0);
+          }
+          try {
+            await chrome.storage.local.set(payload);
+          } catch (err) {
+            console.error('Clipboard Buddy failed to save notepad:', err);
+          }
+        }, 200);
+      });
+
+      const doneBtn = document.createElement('button');
+      doneBtn.type = 'button';
+      doneBtn.className = 'expand-btn';
+      doneBtn.textContent = 'Collapse notepad';
+      doneBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.expandedIds.delete(clip.id);
         render();
       });
-      body.appendChild(expandBtn);
+
+      body.append(notepad, doneBtn);
+    } else {
+      const textEl = document.createElement('p');
+      textEl.className = 'clip-text';
+      textEl.appendChild(createHighlightedTextFragment(clip.text, query));
+      body.appendChild(textEl);
+
+      if (isLong || clip.isMulti) {
+        const expandBtn = document.createElement('button');
+        expandBtn.type = 'button';
+        expandBtn.className = 'expand-btn';
+        expandBtn.textContent = isExpanded
+          ? 'Show less'
+          : clip.isMulti
+            ? 'Open notepad'
+            : 'Show more';
+        expandBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (state.expandedIds.has(clip.id)) {
+            state.expandedIds.delete(clip.id);
+          } else {
+            state.expandedIds.add(clip.id);
+          }
+          render();
+        });
+        body.appendChild(expandBtn);
+      }
     }
 
     const footer = document.createElement('div');
@@ -546,12 +630,6 @@
     els.clearBtn.disabled = state.filter === 'snippets' ? snippetsTotal === 0 : total === 0;
     els.safeSelectToggle.checked = state.safeSelectEnabled;
     els.multiCopyToggle.checked = state.multiCopyEnabled;
-
-    const stackLen = state.multiCopyBuffer.length;
-    els.multiStackBar.hidden = !(state.multiCopyEnabled && stackLen > 0);
-    if (!els.multiStackBar.hidden) {
-      els.multiStackLabel.textContent = `Multi-Copy: ${stackLen} ${stackLen === 1 ? 'item' : 'items'} stacked`;
-    }
 
     els.pinnedCount.textContent = String(pinnedTotal);
     els.pinnedCount.hidden = pinnedTotal === 0;
@@ -728,7 +806,7 @@
         SNIPPETS_KEY,
         SAFE_SELECT_KEY,
         MULTI_COPY_KEY,
-        MULTI_BUFFER_KEY
+        ACTIVE_MULTI_ID_KEY
       ]);
       const list = Array.isArray(data[STORAGE_KEY]) ? data[STORAGE_KEY] : [];
       state.history = list.sort(
@@ -737,7 +815,7 @@
       state.snippets = Array.isArray(data[SNIPPETS_KEY]) ? data[SNIPPETS_KEY] : [];
       state.safeSelectEnabled = Boolean(data[SAFE_SELECT_KEY]);
       state.multiCopyEnabled = Boolean(data[MULTI_COPY_KEY]);
-      state.multiCopyBuffer = Array.isArray(data[MULTI_BUFFER_KEY]) ? data[MULTI_BUFFER_KEY] : [];
+      state.activeMultiClipId = data[ACTIVE_MULTI_ID_KEY] || null;
       render();
     } catch (err) {
       console.error('Clipboard Buddy failed to load history:', err);
@@ -800,7 +878,7 @@
         ? { [MULTI_COPY_KEY]: true }
         : { [MULTI_COPY_KEY]: false, [MULTI_BUFFER_KEY]: [], [ACTIVE_MULTI_ID_KEY]: null };
       if (!enabled) {
-        state.multiCopyBuffer = [];
+        state.activeMultiClipId = null;
       }
       render();
       try {
@@ -809,23 +887,6 @@
       } catch (err) {
         console.error('Clipboard Buddy failed to save Multi-Copy:', err);
         showToast('Failed to update Multi-Copy');
-      }
-    });
-
-    els.multiCopyAllBtn.addEventListener('click', async () => {
-      if (state.multiCopyBuffer.length === 0) return;
-      const ok = await copyToClipboard(state.multiCopyBuffer.join('\n'));
-      showToast(ok ? `Copied ${state.multiCopyBuffer.length} lines` : 'Could not copy');
-    });
-
-    els.multiResetBtn.addEventListener('click', async () => {
-      state.multiCopyBuffer = [];
-      render();
-      try {
-        await chrome.storage.local.set({ [MULTI_BUFFER_KEY]: [], [ACTIVE_MULTI_ID_KEY]: null });
-        showToast('Multi-Copy stack cleared');
-      } catch (err) {
-        console.error('Clipboard Buddy failed to reset stack:', err);
       }
     });
 
@@ -923,11 +984,11 @@
       if (changes[MULTI_COPY_KEY]) {
         state.multiCopyEnabled = Boolean(changes[MULTI_COPY_KEY].newValue);
       }
-      if (changes[MULTI_BUFFER_KEY]) {
-        state.multiCopyBuffer = Array.isArray(changes[MULTI_BUFFER_KEY].newValue)
-          ? changes[MULTI_BUFFER_KEY].newValue
-          : [];
+      if (changes[ACTIVE_MULTI_ID_KEY]) {
+        state.activeMultiClipId = changes[ACTIVE_MULTI_ID_KEY].newValue || null;
       }
+      // Avoid clobbering active notepad textarea while user is typing
+      if (document.activeElement?.classList?.contains('multi-notepad')) return;
       render();
     });
   }
