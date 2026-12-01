@@ -71,30 +71,18 @@
         </button>
       </div>
 
-      <div class="toggle-row">
-        <label class="toggle-pill" for="safe-select-toggle" title="Block link clicks while selecting text">
-          <span class="toggle-pill-info">
-            <svg class="toggle-pill-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
-              <path d="m9 12 2 2 4-4"/>
-            </svg>
-            <span class="toggle-pill-title">Safe Select</span>
-          </span>
-          <input id="safe-select-toggle" class="ios-switch" type="checkbox" role="switch" aria-label="Safe Select: block link clicks while selecting text">
-        </label>
-
-        <label class="toggle-pill toggle-pill-green" for="multi-copy-toggle" title="Stack multiple copies line by line">
-          <span class="toggle-pill-info">
-            <svg class="toggle-pill-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-              <path d="M18 3v6"/>
-              <path d="M15 6h6"/>
-            </svg>
-            <span class="toggle-pill-title">Multi-Copy</span>
-          </span>
-          <input id="multi-copy-toggle" class="ios-switch ios-switch-green" type="checkbox" role="switch" aria-label="Multi-Copy: stack copied items line by line">
-        </label>
-      </div>
+      <label class="toggle-pill toggle-pill-green" for="multi-copy-toggle" title="Stack multiple copies line by line">
+        <span class="toggle-pill-info">
+          <svg class="toggle-pill-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+            <path d="M18 3v6"/>
+            <path d="M15 6h6"/>
+          </svg>
+          <span class="toggle-pill-title">Multi-Copy</span>
+          <span class="toggle-pill-hint">Stack copied items line by line</span>
+        </span>
+        <input id="multi-copy-toggle" class="ios-switch ios-switch-green" type="checkbox" role="switch" aria-label="Multi-Copy: stack copied items line by line">
+      </label>
     </header>
 
     <main id="clip-list-container" class="content">

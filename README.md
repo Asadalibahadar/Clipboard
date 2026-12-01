@@ -28,5 +28,4 @@
 - **One-Click Copy**: Click any saved clip card to copy it back to your clipboard immediately.
 - **Search & Pinning**: Instant search (`/` or `⌘K` / `Ctrl+K`) and pinning to keep important snippets at the top and protected when clearing history.
 - **Quick Snippets Auto-Fill**: Assign a short key (e.g. `A11`) to any text (e.g. `Allow to Open`) in the **Snippets** tab, then type that key in any website input to auto-fill instantly with zero delay.
-- **Safe Select Mode**: Toggle **Safe Select** on to select and copy text (such as tracking IDs or links) without triggering clicks or opening pages.
 - **Multi-Copy Mode**: Toggle **Multi-Copy** on to stack multiple copied items line by line (1st copy on row 1, 2nd on row 2, 3rd on row 3, etc.) ready to paste together; turn it off for normal individual copy.

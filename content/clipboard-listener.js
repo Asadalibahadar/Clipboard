@@ -5,16 +5,13 @@
   window.__clipboardBuddyLoaded = true;
 
   const SNIPPETS_KEY = 'quickSnippets';
-  const SAFE_SELECT_KEY = 'safeSelectEnabled';
   const MULTI_COPY_KEY = 'multiCopyEnabled';
   const MULTI_BUFFER_KEY = 'multiCopyBuffer';
-  const SAFE_SELECT_STYLE_ID = 'cb-safe-select-style';
   const TOAST_HOST_ID = 'cb-copy-toast-host';
   const TEXT_INPUT_TYPES = new Set(['', 'text', 'search', 'url', 'email', 'tel']);
   const BOUNDARY_RE = /[\s.,;:!?()[\]{}"'\/\\-]/;
 
   let cachedSnippets = [];
-  let safeSelectEnabled = false;
   let multiCopyEnabled = false;
   let multiCopyBuffer = [];
   let isExpanding = false;
@@ -31,54 +28,17 @@
       .sort((a, b) => b.normalizedKey.length - a.normalizedKey.length);
   }
 
-  function applySafeSelectStyle(enabled) {
-    const existing = document.getElementById(SAFE_SELECT_STYLE_ID);
-    if (enabled) {
-      if (existing) return;
-      const style = document.createElement('style');
-      style.id = SAFE_SELECT_STYLE_ID;
-      style.textContent = [
-        'a, a *, [onclick], [role="link"], [role="button"] {',
-        '  -webkit-user-select: text !important;',
-        '  user-select: text !important;',
-        '  cursor: text !important;',
-        '}'
-      ].join('\n');
-      (document.head || document.documentElement)?.appendChild(style);
-    } else if (existing) {
-      existing.remove();
-    }
-  }
-
-  function handleSafeSelectClick(event) {
-    if (!safeSelectEnabled) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.stopImmediatePropagation();
-  }
-
-  function handleSafeSelectDragStart(event) {
-    if (!safeSelectEnabled) return;
-    const link = event.target?.closest?.('a');
-    if (link) {
-      event.preventDefault();
-    }
-  }
-
   async function loadInitialState() {
     if (!chrome.runtime?.id) return;
     try {
       const data = await chrome.storage.local.get([
         SNIPPETS_KEY,
-        SAFE_SELECT_KEY,
         MULTI_COPY_KEY,
         MULTI_BUFFER_KEY
       ]);
       cachedSnippets = sortSnippets(data[SNIPPETS_KEY]);
-      safeSelectEnabled = Boolean(data[SAFE_SELECT_KEY]);
       multiCopyEnabled = Boolean(data[MULTI_COPY_KEY]);
       multiCopyBuffer = Array.isArray(data[MULTI_BUFFER_KEY]) ? data[MULTI_BUFFER_KEY] : [];
-      applySafeSelectStyle(safeSelectEnabled);
     } catch {
       // Ignore transient storage errors
     }
@@ -441,10 +401,6 @@
       if (changes[SNIPPETS_KEY]) {
         cachedSnippets = sortSnippets(changes[SNIPPETS_KEY].newValue);
       }
-      if (changes[SAFE_SELECT_KEY]) {
-        safeSelectEnabled = Boolean(changes[SAFE_SELECT_KEY].newValue);
-        applySafeSelectStyle(safeSelectEnabled);
-      }
       if (changes[MULTI_COPY_KEY]) {
         multiCopyEnabled = Boolean(changes[MULTI_COPY_KEY].newValue);
       }
@@ -459,9 +415,6 @@
   document.addEventListener('copy', handleCopyOrCut, true);
   document.addEventListener('cut', handleCopyOrCut, true);
   document.addEventListener('input', handleInput, true);
-  document.addEventListener('click', handleSafeSelectClick, true);
-  document.addEventListener('auxclick', handleSafeSelectClick, true);
-  document.addEventListener('dragstart', handleSafeSelectDragStart, true);
 
   loadInitialState();
 })();

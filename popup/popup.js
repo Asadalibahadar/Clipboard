@@ -3,7 +3,6 @@
 
   const STORAGE_KEY = 'clipboardHistory';
   const SNIPPETS_KEY = 'quickSnippets';
-  const SAFE_SELECT_KEY = 'safeSelectEnabled';
   const MULTI_COPY_KEY = 'multiCopyEnabled';
   const MULTI_BUFFER_KEY = 'multiCopyBuffer';
   const ACTIVE_MULTI_ID_KEY = 'activeMultiClipId';
@@ -11,7 +10,6 @@
   const state = {
     history: [],
     snippets: [],
-    safeSelectEnabled: false,
     multiCopyEnabled: false,
     activeMultiClipId: null,
     filter: 'all', // 'all' | 'pinned' | 'snippets'
@@ -35,7 +33,6 @@
     tabSnippets: document.getElementById('tab-snippets'),
     pinnedCount: document.getElementById('pinned-count'),
     snippetsCount: document.getElementById('snippets-count'),
-    safeSelectToggle: document.getElementById('safe-select-toggle'),
     multiCopyToggle: document.getElementById('multi-copy-toggle'),
     snippetForm: document.getElementById('snippet-form'),
     snippetKeyInput: document.getElementById('snippet-key-input'),
@@ -628,7 +625,6 @@
 
     els.clipCount.textContent = String(total);
     els.clearBtn.disabled = state.filter === 'snippets' ? snippetsTotal === 0 : total === 0;
-    els.safeSelectToggle.checked = state.safeSelectEnabled;
     els.multiCopyToggle.checked = state.multiCopyEnabled;
 
     els.pinnedCount.textContent = String(pinnedTotal);
@@ -804,7 +800,6 @@
       const data = await chrome.storage.local.get([
         STORAGE_KEY,
         SNIPPETS_KEY,
-        SAFE_SELECT_KEY,
         MULTI_COPY_KEY,
         ACTIVE_MULTI_ID_KEY
       ]);
@@ -813,7 +808,6 @@
         (a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt)
       );
       state.snippets = Array.isArray(data[SNIPPETS_KEY]) ? data[SNIPPETS_KEY] : [];
-      state.safeSelectEnabled = Boolean(data[SAFE_SELECT_KEY]);
       state.multiCopyEnabled = Boolean(data[MULTI_COPY_KEY]);
       state.activeMultiClipId = data[ACTIVE_MULTI_ID_KEY] || null;
       render();
@@ -857,18 +851,6 @@
     els.snippetForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       await handleSaveSnippet(els.snippetKeyInput.value, els.snippetTextInput.value);
-    });
-
-    els.safeSelectToggle.addEventListener('change', async (e) => {
-      const enabled = Boolean(e.target.checked);
-      state.safeSelectEnabled = enabled;
-      try {
-        await chrome.storage.local.set({ [SAFE_SELECT_KEY]: enabled });
-        showToast(enabled ? 'Safe Select ON — link clicks blocked' : 'Safe Select OFF');
-      } catch (err) {
-        console.error('Clipboard Buddy failed to save Safe Select:', err);
-        showToast('Failed to update Safe Select');
-      }
     });
 
     els.multiCopyToggle.addEventListener('change', async (e) => {
@@ -977,9 +959,6 @@
         state.snippets = Array.isArray(changes[SNIPPETS_KEY].newValue)
           ? changes[SNIPPETS_KEY].newValue
           : [];
-      }
-      if (changes[SAFE_SELECT_KEY]) {
-        state.safeSelectEnabled = Boolean(changes[SAFE_SELECT_KEY].newValue);
       }
       if (changes[MULTI_COPY_KEY]) {
         state.multiCopyEnabled = Boolean(changes[MULTI_COPY_KEY].newValue);

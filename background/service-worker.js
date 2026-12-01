@@ -1,5 +1,4 @@
 const STORAGE_KEY = 'clipboardHistory';
-const SAFE_SELECT_KEY = 'safeSelectEnabled';
 const MULTI_COPY_KEY = 'multiCopyEnabled';
 const MULTI_BUFFER_KEY = 'multiCopyBuffer';
 const ACTIVE_MULTI_ID_KEY = 'activeMultiClipId';
@@ -151,11 +150,9 @@ async function saveMultiClip({ combinedText, count, sourceTitle = '', sourceUrl 
 async function syncActionBadge() {
   try {
     const data = await chrome.storage.local.get([
-      SAFE_SELECT_KEY,
       MULTI_COPY_KEY,
       MULTI_BUFFER_KEY
     ]);
-    const safeSelect = Boolean(data[SAFE_SELECT_KEY]);
     const multiCopy = Boolean(data[MULTI_COPY_KEY]);
     const buffer = Array.isArray(data[MULTI_BUFFER_KEY]) ? data[MULTI_BUFFER_KEY] : [];
 
@@ -165,9 +162,6 @@ async function syncActionBadge() {
     } else if (multiCopy) {
       await chrome.action.setBadgeText({ text: 'M' });
       await chrome.action.setBadgeBackgroundColor({ color: '#16A34A' });
-    } else if (safeSelect) {
-      await chrome.action.setBadgeText({ text: 'SAFE' });
-      await chrome.action.setBadgeBackgroundColor({ color: '#007AFF' });
     } else {
       await chrome.action.setBadgeText({ text: '' });
     }
@@ -215,7 +209,7 @@ chrome.runtime.onStartup.addListener(async () => {
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (
     areaName === 'local' &&
-    (changes[SAFE_SELECT_KEY] || changes[MULTI_COPY_KEY] || changes[MULTI_BUFFER_KEY])
+    (changes[MULTI_COPY_KEY] || changes[MULTI_BUFFER_KEY])
   ) {
     syncActionBadge();
   }

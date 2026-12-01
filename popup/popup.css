@@ -322,30 +322,19 @@ body {
   display: none;
 }
 
-/* Safe Select & Multi-Copy Toggle Row */
-.toggle-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
+/* Multi-Copy Toggle Pill */
 .toggle-pill {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 5px 8px;
+  gap: 8px;
+  padding: 5px 10px;
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-radius: 10px;
   cursor: pointer;
   user-select: none;
   transition: border-color 0.18s ease, background-color 0.18s ease;
-}
-
-.toggle-pill:has(.ios-switch:checked) {
-  border-color: rgba(0, 122, 255, 0.34);
-  background: linear-gradient(180deg, rgba(0, 122, 255, 0.06) 0%, #ffffff 100%);
 }
 
 .toggle-pill-green:has(.ios-switch:checked) {
@@ -356,7 +345,7 @@ body {
 .toggle-pill-info {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -366,18 +355,22 @@ body {
   transition: color 0.18s ease;
 }
 
-.toggle-pill:has(.ios-switch:checked) .toggle-pill-icon {
-  color: var(--accent-blue);
-}
-
 .toggle-pill-green:has(.ios-switch:checked) .toggle-pill-icon {
   color: var(--accent-green);
 }
 
 .toggle-pill-title {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 650;
   color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.toggle-pill-hint {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
