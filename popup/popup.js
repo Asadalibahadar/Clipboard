@@ -4,11 +4,15 @@
   const STORAGE_KEY = 'clipboardHistory';
   const SNIPPETS_KEY = 'quickSnippets';
   const SAFE_SELECT_KEY = 'safeSelectEnabled';
+  const MULTI_COPY_KEY = 'multiCopyEnabled';
+  const MULTI_BUFFER_KEY = 'multiCopyBuffer';
 
   const state = {
     history: [],
     snippets: [],
     safeSelectEnabled: false,
+    multiCopyEnabled: false,
+    multiCopyBuffer: [],
     filter: 'all', // 'all' | 'pinned' | 'snippets'
     query: '',
     expandedIds: new Set(),
@@ -30,6 +34,11 @@
     pinnedCount: document.getElementById('pinned-count'),
     snippetsCount: document.getElementById('snippets-count'),
     safeSelectToggle: document.getElementById('safe-select-toggle'),
+    multiCopyToggle: document.getElementById('multi-copy-toggle'),
+    multiStackBar: document.getElementById('multi-stack-bar'),
+    multiStackLabel: document.getElementById('multi-stack-label'),
+    multiCopyAllBtn: document.getElementById('multi-copy-all-btn'),
+    multiResetBtn: document.getElementById('multi-reset-btn'),
     snippetForm: document.getElementById('snippet-form'),
     snippetKeyInput: document.getElementById('snippet-key-input'),
     snippetTextInput: document.getElementById('snippet-text-input'),
@@ -527,6 +536,13 @@
     els.clipCount.textContent = String(total);
     els.clearBtn.disabled = state.filter === 'snippets' ? snippetsTotal === 0 : total === 0;
     els.safeSelectToggle.checked = state.safeSelectEnabled;
+    els.multiCopyToggle.checked = state.multiCopyEnabled;
+
+    const stackLen = state.multiCopyBuffer.length;
+    els.multiStackBar.hidden = !(state.multiCopyEnabled && stackLen > 0);
+    if (!els.multiStackBar.hidden) {
+      els.multiStackLabel.textContent = `Multi-Copy: ${stackLen} ${stackLen === 1 ? 'item' : 'items'} stacked`;
+    }
 
     els.pinnedCount.textContent = String(pinnedTotal);
     els.pinnedCount.hidden = pinnedTotal === 0;
@@ -698,13 +714,21 @@
 
   async function loadHistory() {
     try {
-      const data = await chrome.storage.local.get([STORAGE_KEY, SNIPPETS_KEY, SAFE_SELECT_KEY]);
+      const data = await chrome.storage.local.get([
+        STORAGE_KEY,
+        SNIPPETS_KEY,
+        SAFE_SELECT_KEY,
+        MULTI_COPY_KEY,
+        MULTI_BUFFER_KEY
+      ]);
       const list = Array.isArray(data[STORAGE_KEY]) ? data[STORAGE_KEY] : [];
       state.history = list.sort(
         (a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt)
       );
       state.snippets = Array.isArray(data[SNIPPETS_KEY]) ? data[SNIPPETS_KEY] : [];
       state.safeSelectEnabled = Boolean(data[SAFE_SELECT_KEY]);
+      state.multiCopyEnabled = Boolean(data[MULTI_COPY_KEY]);
+      state.multiCopyBuffer = Array.isArray(data[MULTI_BUFFER_KEY]) ? data[MULTI_BUFFER_KEY] : [];
       render();
     } catch (err) {
       console.error('Clipboard Buddy failed to load history:', err);
@@ -757,6 +781,42 @@
       } catch (err) {
         console.error('Clipboard Buddy failed to save Safe Select:', err);
         showToast('Failed to update Safe Select');
+      }
+    });
+
+    els.multiCopyToggle.addEventListener('change', async (e) => {
+      const enabled = Boolean(e.target.checked);
+      state.multiCopyEnabled = enabled;
+      const nextPayload = enabled
+        ? { [MULTI_COPY_KEY]: true }
+        : { [MULTI_COPY_KEY]: false, [MULTI_BUFFER_KEY]: [] };
+      if (!enabled) {
+        state.multiCopyBuffer = [];
+      }
+      render();
+      try {
+        await chrome.storage.local.set(nextPayload);
+        showToast(enabled ? 'Multi-Copy ON — copies stack line by line' : 'Multi-Copy OFF');
+      } catch (err) {
+        console.error('Clipboard Buddy failed to save Multi-Copy:', err);
+        showToast('Failed to update Multi-Copy');
+      }
+    });
+
+    els.multiCopyAllBtn.addEventListener('click', async () => {
+      if (state.multiCopyBuffer.length === 0) return;
+      const ok = await copyToClipboard(state.multiCopyBuffer.join('\n'));
+      showToast(ok ? `Copied ${state.multiCopyBuffer.length} lines` : 'Could not copy');
+    });
+
+    els.multiResetBtn.addEventListener('click', async () => {
+      state.multiCopyBuffer = [];
+      render();
+      try {
+        await chrome.storage.local.set({ [MULTI_BUFFER_KEY]: [] });
+        showToast('Multi-Copy stack cleared');
+      } catch (err) {
+        console.error('Clipboard Buddy failed to reset stack:', err);
       }
     });
 
@@ -850,6 +910,14 @@
       }
       if (changes[SAFE_SELECT_KEY]) {
         state.safeSelectEnabled = Boolean(changes[SAFE_SELECT_KEY].newValue);
+      }
+      if (changes[MULTI_COPY_KEY]) {
+        state.multiCopyEnabled = Boolean(changes[MULTI_COPY_KEY].newValue);
+      }
+      if (changes[MULTI_BUFFER_KEY]) {
+        state.multiCopyBuffer = Array.isArray(changes[MULTI_BUFFER_KEY].newValue)
+          ? changes[MULTI_BUFFER_KEY].newValue
+          : [];
       }
       render();
     });

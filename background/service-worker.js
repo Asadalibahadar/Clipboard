@@ -1,5 +1,7 @@
 const STORAGE_KEY = 'clipboardHistory';
 const SAFE_SELECT_KEY = 'safeSelectEnabled';
+const MULTI_COPY_KEY = 'multiCopyEnabled';
+const MULTI_BUFFER_KEY = 'multiCopyBuffer';
 const MAX_UNPINNED_ITEMS = 250;
 
 // Serialize storage read-modify-write operations within the current SW turn
@@ -78,11 +80,28 @@ async function saveClip({ text, sourceTitle = '', sourceUrl = '' }) {
   });
 }
 
-async function syncSafeSelectBadge(enabled) {
+async function syncActionBadge() {
   try {
-    await chrome.action.setBadgeText({ text: enabled ? 'SAFE' : '' });
-    if (enabled) {
+    const data = await chrome.storage.local.get([
+      SAFE_SELECT_KEY,
+      MULTI_COPY_KEY,
+      MULTI_BUFFER_KEY
+    ]);
+    const safeSelect = Boolean(data[SAFE_SELECT_KEY]);
+    const multiCopy = Boolean(data[MULTI_COPY_KEY]);
+    const buffer = Array.isArray(data[MULTI_BUFFER_KEY]) ? data[MULTI_BUFFER_KEY] : [];
+
+    if (multiCopy && buffer.length > 0) {
+      await chrome.action.setBadgeText({ text: String(buffer.length) });
+      await chrome.action.setBadgeBackgroundColor({ color: '#16A34A' });
+    } else if (multiCopy) {
+      await chrome.action.setBadgeText({ text: 'M' });
+      await chrome.action.setBadgeBackgroundColor({ color: '#16A34A' });
+    } else if (safeSelect) {
+      await chrome.action.setBadgeText({ text: 'SAFE' });
       await chrome.action.setBadgeBackgroundColor({ color: '#007AFF' });
+    } else {
+      await chrome.action.setBadgeText({ text: '' });
     }
   } catch (err) {
     console.error('Clipboard Buddy badge error:', err);
@@ -91,28 +110,26 @@ async function syncSafeSelectBadge(enabled) {
 
 chrome.runtime.onInstalled.addListener(async () => {
   try {
-    const data = await chrome.storage.local.get([STORAGE_KEY, SAFE_SELECT_KEY]);
+    const data = await chrome.storage.local.get(STORAGE_KEY);
     if (!Array.isArray(data[STORAGE_KEY])) {
       await chrome.storage.local.set({ [STORAGE_KEY]: [] });
     }
-    await syncSafeSelectBadge(Boolean(data[SAFE_SELECT_KEY]));
+    await syncActionBadge();
   } catch (err) {
     console.error('Clipboard Buddy onInstalled error:', err);
   }
 });
 
 chrome.runtime.onStartup.addListener(async () => {
-  try {
-    const data = await chrome.storage.local.get(SAFE_SELECT_KEY);
-    await syncSafeSelectBadge(Boolean(data[SAFE_SELECT_KEY]));
-  } catch (err) {
-    console.error('Clipboard Buddy onStartup error:', err);
-  }
+  await syncActionBadge();
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === 'local' && changes[SAFE_SELECT_KEY]) {
-    syncSafeSelectBadge(Boolean(changes[SAFE_SELECT_KEY].newValue));
+  if (
+    areaName === 'local' &&
+    (changes[SAFE_SELECT_KEY] || changes[MULTI_COPY_KEY] || changes[MULTI_BUFFER_KEY])
+  ) {
+    syncActionBadge();
   }
 });
 

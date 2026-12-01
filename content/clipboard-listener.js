@@ -3,12 +3,16 @@
 
   const SNIPPETS_KEY = 'quickSnippets';
   const SAFE_SELECT_KEY = 'safeSelectEnabled';
+  const MULTI_COPY_KEY = 'multiCopyEnabled';
+  const MULTI_BUFFER_KEY = 'multiCopyBuffer';
   const SAFE_SELECT_STYLE_ID = 'cb-safe-select-style';
   const TEXT_INPUT_TYPES = new Set(['', 'text', 'search', 'url', 'email', 'tel']);
   const BOUNDARY_RE = /[\s.,;:!?()[\]{}"'\/\\-]/;
 
   let cachedSnippets = [];
   let safeSelectEnabled = false;
+  let multiCopyEnabled = false;
+  let multiCopyBuffer = [];
   let isExpanding = false;
 
   function sortSnippets(list) {
@@ -59,9 +63,16 @@
   async function loadInitialState() {
     if (!chrome.runtime?.id) return;
     try {
-      const data = await chrome.storage.local.get([SNIPPETS_KEY, SAFE_SELECT_KEY]);
+      const data = await chrome.storage.local.get([
+        SNIPPETS_KEY,
+        SAFE_SELECT_KEY,
+        MULTI_COPY_KEY,
+        MULTI_BUFFER_KEY
+      ]);
       cachedSnippets = sortSnippets(data[SNIPPETS_KEY]);
       safeSelectEnabled = Boolean(data[SAFE_SELECT_KEY]);
+      multiCopyEnabled = Boolean(data[MULTI_COPY_KEY]);
+      multiCopyBuffer = Array.isArray(data[MULTI_BUFFER_KEY]) ? data[MULTI_BUFFER_KEY] : [];
       applySafeSelectStyle(safeSelectEnabled);
     } catch {
       // Ignore transient storage errors
@@ -217,6 +228,29 @@
     const text = extractCopiedText(event);
     if (!text || !text.trim()) return;
 
+    if (multiCopyEnabled) {
+      const nextBuffer = [...multiCopyBuffer, text];
+      multiCopyBuffer = nextBuffer;
+      const combinedText = nextBuffer.join('\n');
+
+      if (event.type === 'copy' && event.clipboardData) {
+        try {
+          event.clipboardData.setData('text/plain', combinedText);
+          event.preventDefault();
+        } catch {
+          // Fallback below
+        }
+      } else if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(combinedText).catch(() => {});
+      }
+
+      try {
+        await chrome.storage.local.set({ [MULTI_BUFFER_KEY]: nextBuffer });
+      } catch {
+        // Ignore transient storage errors
+      }
+    }
+
     try {
       await chrome.runtime.sendMessage({
         type: 'SAVE_CLIP',
@@ -240,6 +274,14 @@
       if (changes[SAFE_SELECT_KEY]) {
         safeSelectEnabled = Boolean(changes[SAFE_SELECT_KEY].newValue);
         applySafeSelectStyle(safeSelectEnabled);
+      }
+      if (changes[MULTI_COPY_KEY]) {
+        multiCopyEnabled = Boolean(changes[MULTI_COPY_KEY].newValue);
+      }
+      if (changes[MULTI_BUFFER_KEY]) {
+        multiCopyBuffer = Array.isArray(changes[MULTI_BUFFER_KEY].newValue)
+          ? changes[MULTI_BUFFER_KEY].newValue
+          : [];
       }
     });
   }
