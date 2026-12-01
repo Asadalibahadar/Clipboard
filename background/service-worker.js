@@ -108,6 +108,25 @@ async function syncActionBadge() {
   }
 }
 
+async function injectIntoOpenTabs() {
+  try {
+    const tabs = await chrome.tabs.query({ url: ['http://*/*', 'https://*/*'] });
+    for (const tab of tabs) {
+      if (!tab.id) continue;
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id, allFrames: true },
+          files: ['content/clipboard-listener.js']
+        });
+      } catch {
+        // Ignore restricted tabs/frames
+      }
+    }
+  } catch (err) {
+    console.error('Clipboard Buddy tab injection error:', err);
+  }
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   try {
     const data = await chrome.storage.local.get(STORAGE_KEY);
@@ -115,6 +134,7 @@ chrome.runtime.onInstalled.addListener(async () => {
       await chrome.storage.local.set({ [STORAGE_KEY]: [] });
     }
     await syncActionBadge();
+    await injectIntoOpenTabs();
   } catch (err) {
     console.error('Clipboard Buddy onInstalled error:', err);
   }

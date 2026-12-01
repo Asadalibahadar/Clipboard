@@ -1,6 +1,9 @@
 (() => {
   'use strict';
 
+  if (window.__clipboardBuddyLoaded) return;
+  window.__clipboardBuddyLoaded = true;
+
   const SNIPPETS_KEY = 'quickSnippets';
   const SAFE_SELECT_KEY = 'safeSelectEnabled';
   const MULTI_COPY_KEY = 'multiCopyEnabled';
@@ -205,11 +208,26 @@
     return '';
   }
 
+  function getDeepActiveElement(root = document) {
+    let el = root.activeElement;
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+      el = el.shadowRoot.activeElement;
+    }
+    return el;
+  }
+
   function extractCopiedText(event) {
-    const activeText = getSelectedTextFromInput(document.activeElement);
+    const activeEl = getDeepActiveElement(document);
+    const activeText = getSelectedTextFromInput(activeEl);
     if (activeText) return activeText;
 
-    const selectionText = window.getSelection()?.toString() || '';
+    let selectionText = window.getSelection()?.toString() || '';
+    if (!selectionText && activeEl?.getRootNode) {
+      const root = activeEl.getRootNode();
+      if (root && typeof root.getSelection === 'function') {
+        selectionText = root.getSelection()?.toString() || '';
+      }
+    }
     if (selectionText) return selectionText;
 
     try {
@@ -233,14 +251,19 @@
       multiCopyBuffer = nextBuffer;
       const combinedText = nextBuffer.join('\n');
 
+      let setViaClipboardData = false;
       if (event.type === 'copy' && event.clipboardData) {
         try {
           event.clipboardData.setData('text/plain', combinedText);
           event.preventDefault();
+          event.stopPropagation();
+          setViaClipboardData = true;
         } catch {
-          // Fallback below
+          setViaClipboardData = false;
         }
-      } else if (navigator.clipboard?.writeText) {
+      }
+
+      if (!setViaClipboardData && navigator.clipboard?.writeText) {
         navigator.clipboard.writeText(combinedText).catch(() => {});
       }
 

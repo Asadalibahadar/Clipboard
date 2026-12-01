@@ -5,7 +5,11 @@
   "author": "Asad Ali Bahadar",
   "description": "Automatically saves every text you copy from any website with instant search, pinning, and Quick Snippets auto-fill.",
   "permissions": [
-    "storage"
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
   ],
   "icons": {
     "16": "icons/icon-16.png",
