@@ -6,6 +6,7 @@
   const SAFE_SELECT_KEY = 'safeSelectEnabled';
   const MULTI_COPY_KEY = 'multiCopyEnabled';
   const MULTI_BUFFER_KEY = 'multiCopyBuffer';
+  const ACTIVE_MULTI_ID_KEY = 'activeMultiClipId';
 
   const state = {
     history: [],
@@ -403,6 +404,14 @@
     const meta = document.createElement('div');
     meta.className = 'clip-meta';
 
+    if (clip.isMulti) {
+      const multiChip = document.createElement('span');
+      multiChip.className = 'multi-chip';
+      const count = clip.multiCount || clip.text.split('\n').length;
+      multiChip.textContent = `Multi · ${count}`;
+      meta.appendChild(multiChip);
+    }
+
     if (clip.sourceDomain) {
       const domain = document.createElement('span');
       domain.className = 'domain-chip';
@@ -789,7 +798,7 @@
       state.multiCopyEnabled = enabled;
       const nextPayload = enabled
         ? { [MULTI_COPY_KEY]: true }
-        : { [MULTI_COPY_KEY]: false, [MULTI_BUFFER_KEY]: [] };
+        : { [MULTI_COPY_KEY]: false, [MULTI_BUFFER_KEY]: [], [ACTIVE_MULTI_ID_KEY]: null };
       if (!enabled) {
         state.multiCopyBuffer = [];
       }
@@ -813,7 +822,7 @@
       state.multiCopyBuffer = [];
       render();
       try {
-        await chrome.storage.local.set({ [MULTI_BUFFER_KEY]: [] });
+        await chrome.storage.local.set({ [MULTI_BUFFER_KEY]: [], [ACTIVE_MULTI_ID_KEY]: null });
         showToast('Multi-Copy stack cleared');
       } catch (err) {
         console.error('Clipboard Buddy failed to reset stack:', err);

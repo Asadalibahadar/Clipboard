@@ -2,6 +2,7 @@ const STORAGE_KEY = 'clipboardHistory';
 const SAFE_SELECT_KEY = 'safeSelectEnabled';
 const MULTI_COPY_KEY = 'multiCopyEnabled';
 const MULTI_BUFFER_KEY = 'multiCopyBuffer';
+const ACTIVE_MULTI_ID_KEY = 'activeMultiClipId';
 const MAX_UNPINNED_ITEMS = 250;
 
 // Serialize storage read-modify-write operations within the current SW turn
@@ -80,6 +81,73 @@ async function saveClip({ text, sourceTitle = '', sourceUrl = '' }) {
   });
 }
 
+async function saveMultiClip({ combinedText, count, sourceTitle = '', sourceUrl = '' }) {
+  if (typeof combinedText !== 'string' || !combinedText.trim()) {
+    return { saved: false, reason: 'empty' };
+  }
+
+  return enqueueWrite(async () => {
+    const data = await chrome.storage.local.get([STORAGE_KEY, ACTIVE_MULTI_ID_KEY]);
+    const history = Array.isArray(data[STORAGE_KEY]) ? data[STORAGE_KEY] : [];
+    const activeId = data[ACTIVE_MULTI_ID_KEY] || null;
+    const now = Date.now();
+    const sourceDomain = extractDomain(sourceUrl);
+
+    const existingIndex = activeId ? history.findIndex((item) => item.id === activeId) : -1;
+    let nextActiveId = activeId;
+    let updatedHistory;
+
+    if (existingIndex !== -1) {
+      const existing = history[existingIndex];
+      const updatedItem = {
+        ...existing,
+        text: combinedText,
+        isMulti: true,
+        multiCount: count,
+        updatedAt: now,
+        sourceTitle: sourceTitle || existing.sourceTitle || '',
+        sourceDomain: sourceDomain || existing.sourceDomain || ''
+      };
+      const remaining = history.filter((_, idx) => idx !== existingIndex);
+      updatedHistory = [updatedItem, ...remaining];
+    } else {
+      nextActiveId = crypto.randomUUID();
+      const newItem = {
+        id: nextActiveId,
+        text: combinedText,
+        pinned: false,
+        isMulti: true,
+        multiCount: count,
+        createdAt: now,
+        updatedAt: now,
+        sourceTitle,
+        sourceDomain
+      };
+      updatedHistory = [newItem, ...history];
+    }
+
+    const pinnedItems = [];
+    const unpinnedItems = [];
+    for (const item of updatedHistory) {
+      if (item.pinned) {
+        pinnedItems.push(item);
+      } else if (unpinnedItems.length < MAX_UNPINNED_ITEMS) {
+        unpinnedItems.push(item);
+      }
+    }
+
+    const finalHistory = [...pinnedItems, ...unpinnedItems].sort(
+      (a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt)
+    );
+
+    await chrome.storage.local.set({
+      [STORAGE_KEY]: finalHistory,
+      [ACTIVE_MULTI_ID_KEY]: nextActiveId
+    });
+    return { saved: true };
+  });
+}
+
 async function syncActionBadge() {
   try {
     const data = await chrome.storage.local.get([
@@ -154,16 +222,19 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (!message || message.type !== 'SAVE_CLIP') {
+  if (!message || (message.type !== 'SAVE_CLIP' && message.type !== 'SAVE_MULTI_CLIP')) {
     return false;
   }
 
   (async () => {
     try {
-      const result = await saveClip(message.payload || {});
+      const result =
+        message.type === 'SAVE_MULTI_CLIP'
+          ? await saveMultiClip(message.payload || {})
+          : await saveClip(message.payload || {});
       sendResponse(result);
     } catch (err) {
-      console.error('ClipFlow SAVE_CLIP error:', err);
+      console.error('Clipboard Buddy save error:', err);
       sendResponse({ saved: false, error: err.message });
     }
   })();

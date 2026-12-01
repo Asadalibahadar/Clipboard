@@ -672,6 +672,18 @@ body {
   border-radius: 999px;
 }
 
+.multi-chip {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  background: var(--accent-green-soft);
+  color: var(--accent-green);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
 .meta-time {
   white-space: nowrap;
 }

@@ -9,6 +9,7 @@
   const MULTI_COPY_KEY = 'multiCopyEnabled';
   const MULTI_BUFFER_KEY = 'multiCopyBuffer';
   const SAFE_SELECT_STYLE_ID = 'cb-safe-select-style';
+  const TOAST_HOST_ID = 'cb-copy-toast-host';
   const TEXT_INPUT_TYPES = new Set(['', 'text', 'search', 'url', 'email', 'tel']);
   const BOUNDARY_RE = /[\s.,;:!?()[\]{}"'\/\\-]/;
 
@@ -17,6 +18,7 @@
   let multiCopyEnabled = false;
   let multiCopyBuffer = [];
   let isExpanding = false;
+  let toastHideTimer = null;
 
   function sortSnippets(list) {
     if (!Array.isArray(list)) return [];
@@ -240,6 +242,94 @@
     return '';
   }
 
+  function showPageToast(message, isMulti = false) {
+    if (window.top !== window) {
+      // Only show toast in top frame to avoid duplicate toasts from iframes
+      return;
+    }
+
+    let host = document.getElementById(TOAST_HOST_ID);
+    let pill;
+
+    if (!host) {
+      host = document.createElement('div');
+      host.id = TOAST_HOST_ID;
+      host.style.cssText = [
+        'position: fixed',
+        'left: 50%',
+        'bottom: 24px',
+        'transform: translateX(-50%)',
+        'z-index: 2147483647',
+        'pointer-events: none'
+      ].join(';');
+
+      const shadow = host.attachShadow({ mode: 'open' });
+      const style = document.createElement('style');
+      style.textContent = [
+        '.cb-toast {',
+        '  display: inline-flex;',
+        '  align-items: center;',
+        '  gap: 7px;',
+        '  padding: 8px 14px;',
+        '  border-radius: 999px;',
+        '  background: rgba(15, 23, 42, 0.92);',
+        '  backdrop-filter: blur(12px);',
+        '  -webkit-backdrop-filter: blur(12px);',
+        '  color: #ffffff;',
+        '  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;',
+        '  font-size: 12.5px;',
+        '  font-weight: 600;',
+        '  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);',
+        '  opacity: 0;',
+        '  transform: translateY(10px) scale(0.96);',
+        '  transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);',
+        '  white-space: nowrap;',
+        '}',
+        '.cb-toast.is-visible {',
+        '  opacity: 1;',
+        '  transform: translateY(0) scale(1);',
+        '}',
+        '.cb-dot {',
+        '  width: 8px;',
+        '  height: 8px;',
+        '  border-radius: 50%;',
+        '  background: #34c759;',
+        '  flex-shrink: 0;',
+        '}',
+        '.cb-toast.is-multi .cb-dot {',
+        '  background: #0a84ff;',
+        '}'
+      ].join('\n');
+
+      pill = document.createElement('div');
+      pill.className = 'cb-toast';
+      const dot = document.createElement('span');
+      dot.className = 'cb-dot';
+      const label = document.createElement('span');
+      label.className = 'cb-label';
+      pill.append(dot, label);
+      shadow.append(style, pill);
+      (document.body || document.documentElement)?.appendChild(host);
+    } else {
+      pill = host.shadowRoot?.querySelector('.cb-toast');
+    }
+
+    if (!pill) return;
+    const label = pill.querySelector('.cb-label');
+    if (label) label.textContent = message;
+    pill.classList.toggle('is-multi', isMulti);
+
+    // Trigger reflow to restart animation smoothly
+    pill.classList.remove('is-visible');
+    void pill.offsetWidth;
+    pill.classList.add('is-visible');
+
+    clearTimeout(toastHideTimer);
+    toastHideTimer = setTimeout(() => {
+      pill.classList.remove('is-visible');
+    }, 1600);
+  }
+
   async function handleCopyOrCut(event) {
     if (!chrome.runtime?.id) return;
 
@@ -267,12 +357,31 @@
         navigator.clipboard.writeText(combinedText).catch(() => {});
       }
 
+      showPageToast(`Stacked (${nextBuffer.length}) — Copied line by line`, true);
+
       try {
         await chrome.storage.local.set({ [MULTI_BUFFER_KEY]: nextBuffer });
       } catch {
         // Ignore transient storage errors
       }
+
+      try {
+        await chrome.runtime.sendMessage({
+          type: 'SAVE_MULTI_CLIP',
+          payload: {
+            combinedText,
+            count: nextBuffer.length,
+            sourceTitle: document.title || '',
+            sourceUrl: location.href || ''
+          }
+        });
+      } catch {
+        // Ignore transient errors
+      }
+      return;
     }
+
+    showPageToast('Copied to Clipboard Buddy', false);
 
     try {
       await chrome.runtime.sendMessage({
